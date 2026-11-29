@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased (post-1.1.0)
+
+- Corrects WAN inverse-search convergence for wide finite bounds with a safe
+  midpoint, representable-endpoint stopping and a 2,048-iteration cap. The
+  default synchronous workload at target 0.5 now returns approximately
+  48.7012385 Gbps even with a maximum of 1e300.
+- Clamps the nominal 1e-9 Gbps search floor to the caller maximum and preserves
+  floating-point return values for integer maxima. Floor-limited results are
+  not mathematical minima below the search floor.
+- Adds adjacent-float feasibility, extreme-midpoint and convergence-cost
+  regression coverage. Evaluator formulas and the 432-row WAN artifact are
+  unchanged; these are model results, not measured network performance.
+
+The following 1.1.0 candidate notes are retained as historical source behavior.
+
 ## 1.1.0 (release candidate; not released)
 
 - Adds the existing span tier, latency-regime atlas and span validation to the release scope since 1.0.0.

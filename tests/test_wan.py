@@ -1,5 +1,6 @@
 import dataclasses
 import math
+import sys
 import json
 import pytest
 from netcap.wan import WANWorkload,evaluate,required_bandwidth
@@ -246,22 +247,25 @@ def _inverse_oracle(w, target, regime):
 
 
 @pytest.mark.parametrize('regime', ['synchronous', 'periodic', 'hierarchical', 'decoupled'])
-@pytest.mark.parametrize('maximum', [1e3, 1e6, 1e30, 1e300, 1e308])
+@pytest.mark.parametrize('maximum', [1e3, 1e6, 1e30, 1e300, 1e308, sys.float_info.max])
 def test_inverse_wide_brackets_match_analytic_threshold(regime, maximum):
     w = WANWorkload()
     answer = required_bandwidth(w, .5, regime, maximum)
     assert math.isclose(answer, _inverse_oracle(w, .5, regime), rel_tol=1e-12)
     assert 0 < answer <= maximum
     assert evaluate(dataclasses.replace(w, aggregate_gbps=answer), regime)['useful_compute_fraction'] >= .5
+    previous = math.nextafter(answer, 0.)
+    assert evaluate(dataclasses.replace(w, aggregate_gbps=previous), regime)['useful_compute_fraction'] < .5
 
 
-@pytest.mark.parametrize('maximum', [math.nextafter(0., 1.), 1e-12, 1e-9, 1e3])
+@pytest.mark.parametrize('maximum', [math.nextafter(0., 1.), 1e-12, 1e-9, 1e3, 1e308, sys.float_info.max])
 @pytest.mark.parametrize('changes', [{'sites': 1}, {'update_bytes': 0, 'rtt_ms': 0}])
 def test_inverse_floor_never_exceeds_supplied_maximum(maximum, changes):
     w = WANWorkload(**changes)
     answer = required_bandwidth(w, .5, maximum_gbps=maximum)
     assert 0 < answer <= maximum
-    assert math.isclose(answer, min(1e-9, maximum), rel_tol=1e-15)
+    expected = maximum if maximum <= 1e-9 else math.nextafter(1e-9, math.inf)
+    assert answer == expected
     assert evaluate(dataclasses.replace(w, aggregate_gbps=answer))['useful_compute_fraction'] >= .5
 
 
@@ -270,6 +274,7 @@ def test_inverse_exact_endpoint_and_public_refusal_recovery():
     target = evaluate(dataclasses.replace(w, aggregate_gbps=50))['useful_compute_fraction']
     result = required_bandwidth(w, target, maximum_gbps=50)
     assert result <= 50
+    assert type(result) is float
     assert evaluate(dataclasses.replace(w, aggregate_gbps=result))['useful_compute_fraction'] >= target
     assert required_bandwidth(w, target, maximum_gbps=40) is None
     with pytest.raises(ValueError, match='unknown synchronization'):
@@ -287,5 +292,25 @@ def test_inverse_evaluator_calls_are_bounded(monkeypatch):
     monkeypatch.setattr(wan, 'evaluate', counted)
     result = wan.required_bandwidth(WANWorkload(), .5, maximum_gbps=1e308)
     assert math.isclose(result, 48.70123850489468, rel_tol=1e-12)
-    assert 1 < len(calls) <= 2049
+    assert 1 < len(calls) < 1200
     assert calls[0] == 1e308
+
+
+def test_inverse_near_float_max_threshold_uses_finite_midpoints(monkeypatch):
+    from netcap import wan
+    threshold = 1.5e308
+    calls = []
+
+    def threshold_evaluator(w, regime):
+        bandwidth = w.aggregate_gbps
+        assert math.isfinite(bandwidth)
+        assert 0 < bandwidth <= sys.float_info.max
+        calls.append(bandwidth)
+        return {'useful_compute_fraction': .5 if bandwidth >= threshold else .25}
+
+    monkeypatch.setattr(wan, 'evaluate', threshold_evaluator)
+    answer = wan.required_bandwidth(WANWorkload(), .5, maximum_gbps=sys.float_info.max)
+    assert answer == threshold
+    assert threshold_evaluator(dataclasses.replace(WANWorkload(), aggregate_gbps=answer), 'synchronous')['useful_compute_fraction'] == .5
+    assert threshold_evaluator(dataclasses.replace(WANWorkload(), aggregate_gbps=math.nextafter(answer, 0.)), 'synchronous')['useful_compute_fraction'] < .5
+    assert len(calls) < 1200

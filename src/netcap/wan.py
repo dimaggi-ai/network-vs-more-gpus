@@ -112,4 +112,4 @@ def required_bandwidth(w, target_fraction, regime='synchronous', maximum_gbps=1e
             continue
         if fraction>=target_fraction: hi=mid
         else: lo=mid
-    return hi
+    return float(hi)
