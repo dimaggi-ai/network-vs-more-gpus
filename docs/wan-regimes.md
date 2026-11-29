@@ -41,8 +41,22 @@ so a representable solution is still found. Fixed workload inputs do not change
 during this search; in every regime, less bandwidth only increases communication
 and additive/max cycle time. Other errors propagate rather than becoming `None`.
 Latency or failure overhead can make a target unreachable even with more
-bandwidth. Tests cover the two-site analytical case, degradation, zero-link
-capacity, local operation and inversion consistency.
+bandwidth.
+
+The inverse retains a nominal `1e-9` Gbps search floor, clamped
+to `maximum_gbps` when the caller supplies a smaller maximum. It never returns
+a successful answer above that maximum. A target already feasible at the floor
+is floor-limited: the returned value is the float immediately above `1e-9`
+when the maximum is above that floor, or the maximum itself when it is at or
+below the floor. This is not a mathematical minimum below the search floor.
+The search retains an evaluator-confirmed feasible upper endpoint, uses a safe
+midpoint and stops when no representable interior midpoint remains, with a hard
+2,048-iteration cap. This corrects the fixed-70-halving loss of accuracy on wide
+intervals without changing the model. The returned floating-point endpoint is
+conditional on the evaluator and bracket, not a production bandwidth guarantee.
+Historical release notes describe the behavior of their original source.
+Tests cover the two-site analytical case, degradation, zero-link capacity,
+local operation and inversion consistency.
 
 These scenario results do not yet price waiting for local capacity versus
 remote expansion: no defensible site lead-time or equal-quality training-cost
