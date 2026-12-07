@@ -1,0 +1,741 @@
+{
+ "experiment": "fabric_generations",
+ "tracker": "internal tracker #143",
+ "evidence_class": "simulated",
+ "baseline_scenario": "reference_405b_16k",
+ "held_fixed": "accelerator memory (H100), model, parallel plan (tp8 pp16 dp128), reliability",
+ "varied": "compute per accelerator (x1.0 and x2.5 of H100, sensitivity only), scale-up domain size and bandwidth, scale-out bandwidth per accelerator, cross-pod oversubscription",
+ "caveat": "Fabric-isolation counterfactual; not a prediction for GB300 or Vera Rubin deployments.",
+ "rows": [
+  {
+   "compute_multiplier_vs_h100": 1.0,
+   "fabric_profile": "hgx-h100-8gpu-400g",
+   "oversubscription": "1:7 (Llama 3 published)",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x1.0 (sensitivity)",
+   "step_time_s": 6.9421,
+   "exposed_comm_s": 0.7379,
+   "exposed_comm_share": 0.1063,
+   "mfu": 0.3774,
+   "productive_accelerators": 10587.8,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 8,
+      "bandwidth_gbps_per_accelerator_unidirectional": 3600.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 400.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 7.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA H100 page: NVLink 900 GB/s bidirectional (SXM)",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "SOURCES.md S3, arXiv:2407.21783 (400 Gbps RoCE per GPU)",
+      "as_of": "2024-07-31"
+     },
+     "topology.scaleup_domain": {
+      "source": "SOURCES.md S3, arXiv:2407.21783 (8 GPUs per NVLink server)",
+      "as_of": "2024-07-31"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "SOURCES.md S3, arXiv:2407.21783",
+      "as_of": "2024-07-31"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.0
+  },
+  {
+   "compute_multiplier_vs_h100": 1.0,
+   "fabric_profile": "hgx-h100-8gpu-400g",
+   "oversubscription": "1:1 non-blocking",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x1.0 (sensitivity)",
+   "step_time_s": 6.9219,
+   "exposed_comm_s": 0.7193,
+   "exposed_comm_share": 0.1039,
+   "mfu": 0.3785,
+   "productive_accelerators": 10618.7,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 8,
+      "bandwidth_gbps_per_accelerator_unidirectional": 3600.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 400.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 1.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA H100 page: NVLink 900 GB/s bidirectional (SXM)",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "SOURCES.md S3, arXiv:2407.21783 (400 Gbps RoCE per GPU)",
+      "as_of": "2024-07-31"
+     },
+     "topology.scaleup_domain": {
+      "source": "SOURCES.md S3, arXiv:2407.21783 (8 GPUs per NVLink server)",
+      "as_of": "2024-07-31"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "design point: non-blocking spine (scenario, not a measured deployment)",
+      "as_of": "2026-12-07",
+      "basis": "scenario assumption"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.0
+  },
+  {
+   "compute_multiplier_vs_h100": 1.0,
+   "fabric_profile": "gb300-nvl72-800g",
+   "oversubscription": "1:7 (Llama 3 published)",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x1.0 (sensitivity)",
+   "step_time_s": 6.5428,
+   "exposed_comm_s": 0.3709,
+   "exposed_comm_share": 0.0567,
+   "mfu": 0.4004,
+   "productive_accelerators": 11233.9,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 72,
+      "bandwidth_gbps_per_accelerator_unidirectional": 7200.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 800.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 7.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA NVL72 AI Factory reference architecture: fifth-generation NVLink up to 1800 GB/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "NVIDIA GB300 NVL72 product page: ConnectX-8 SuperNIC, 800 Gb/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.scaleup_domain": {
+      "source": "NVIDIA GB300 NVL72 product page: 72-GPU NVLink domain",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "SOURCES.md S3, arXiv:2407.21783",
+      "as_of": "2024-07-31"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.061
+  },
+  {
+   "compute_multiplier_vs_h100": 1.0,
+   "fabric_profile": "gb300-nvl72-800g",
+   "oversubscription": "1:1 non-blocking",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x1.0 (sensitivity)",
+   "step_time_s": 6.5376,
+   "exposed_comm_s": 0.3661,
+   "exposed_comm_share": 0.056,
+   "mfu": 0.4007,
+   "productive_accelerators": 11242.9,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 72,
+      "bandwidth_gbps_per_accelerator_unidirectional": 7200.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 800.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 1.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA NVL72 AI Factory reference architecture: fifth-generation NVLink up to 1800 GB/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "NVIDIA GB300 NVL72 product page: ConnectX-8 SuperNIC, 800 Gb/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.scaleup_domain": {
+      "source": "NVIDIA GB300 NVL72 product page: 72-GPU NVLink domain",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "design point: non-blocking spine (scenario, not a measured deployment)",
+      "as_of": "2026-12-07",
+      "basis": "scenario assumption"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.0588
+  },
+  {
+   "compute_multiplier_vs_h100": 1.0,
+   "fabric_profile": "vera-rubin-nvl72-1600g",
+   "oversubscription": "1:7 (Llama 3 published)",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x1.0 (sensitivity)",
+   "step_time_s": 6.348,
+   "exposed_comm_s": 0.1919,
+   "exposed_comm_share": 0.0302,
+   "mfu": 0.4127,
+   "productive_accelerators": 11578.7,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 72,
+      "bandwidth_gbps_per_accelerator_unidirectional": 14400.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 1600.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 7.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: NVLink 6, 3.6 TB/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: ConnectX-9, 1.6 Tb/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.scaleup_domain": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: 72-GPU NVLink 6 domain",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "SOURCES.md S3, arXiv:2407.21783",
+      "as_of": "2024-07-31"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.0936
+  },
+  {
+   "compute_multiplier_vs_h100": 1.0,
+   "fabric_profile": "vera-rubin-nvl72-1600g",
+   "oversubscription": "1:1 non-blocking",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x1.0 (sensitivity)",
+   "step_time_s": 6.3454,
+   "exposed_comm_s": 0.1895,
+   "exposed_comm_share": 0.0299,
+   "mfu": 0.4129,
+   "productive_accelerators": 11583.4,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 72,
+      "bandwidth_gbps_per_accelerator_unidirectional": 14400.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 1600.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 1.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: NVLink 6, 3.6 TB/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: ConnectX-9, 1.6 Tb/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.scaleup_domain": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: 72-GPU NVLink 6 domain",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "design point: non-blocking spine (scenario, not a measured deployment)",
+      "as_of": "2026-12-07",
+      "basis": "scenario assumption"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.0908
+  },
+  {
+   "compute_multiplier_vs_h100": 2.5,
+   "fabric_profile": "hgx-h100-8gpu-400g",
+   "oversubscription": "1:7 (Llama 3 published)",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x2.5 (sensitivity)",
+   "step_time_s": 3.2586,
+   "exposed_comm_s": 0.7379,
+   "exposed_comm_share": 0.2264,
+   "mfu": 0.3216,
+   "productive_accelerators": 9022.5,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 8,
+      "bandwidth_gbps_per_accelerator_unidirectional": 3600.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 400.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 7.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA H100 page: NVLink 900 GB/s bidirectional (SXM)",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "SOURCES.md S3, arXiv:2407.21783 (400 Gbps RoCE per GPU)",
+      "as_of": "2024-07-31"
+     },
+     "topology.scaleup_domain": {
+      "source": "SOURCES.md S3, arXiv:2407.21783 (8 GPUs per NVLink server)",
+      "as_of": "2024-07-31"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "SOURCES.md S3, arXiv:2407.21783",
+      "as_of": "2024-07-31"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.0
+  },
+  {
+   "compute_multiplier_vs_h100": 2.5,
+   "fabric_profile": "hgx-h100-8gpu-400g",
+   "oversubscription": "1:1 non-blocking",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x2.5 (sensitivity)",
+   "step_time_s": 3.2383,
+   "exposed_comm_s": 0.7193,
+   "exposed_comm_share": 0.2221,
+   "mfu": 0.3236,
+   "productive_accelerators": 9079.0,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 8,
+      "bandwidth_gbps_per_accelerator_unidirectional": 3600.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 400.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 1.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA H100 page: NVLink 900 GB/s bidirectional (SXM)",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "SOURCES.md S3, arXiv:2407.21783 (400 Gbps RoCE per GPU)",
+      "as_of": "2024-07-31"
+     },
+     "topology.scaleup_domain": {
+      "source": "SOURCES.md S3, arXiv:2407.21783 (8 GPUs per NVLink server)",
+      "as_of": "2024-07-31"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "design point: non-blocking spine (scenario, not a measured deployment)",
+      "as_of": "2026-12-07",
+      "basis": "scenario assumption"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.0
+  },
+  {
+   "compute_multiplier_vs_h100": 2.5,
+   "fabric_profile": "gb300-nvl72-800g",
+   "oversubscription": "1:7 (Llama 3 published)",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x2.5 (sensitivity)",
+   "step_time_s": 2.8593,
+   "exposed_comm_s": 0.3709,
+   "exposed_comm_share": 0.1297,
+   "mfu": 0.3665,
+   "productive_accelerators": 10282.6,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 72,
+      "bandwidth_gbps_per_accelerator_unidirectional": 7200.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 800.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 7.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA NVL72 AI Factory reference architecture: fifth-generation NVLink up to 1800 GB/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "NVIDIA GB300 NVL72 product page: ConnectX-8 SuperNIC, 800 Gb/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.scaleup_domain": {
+      "source": "NVIDIA GB300 NVL72 product page: 72-GPU NVLink domain",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "SOURCES.md S3, arXiv:2407.21783",
+      "as_of": "2024-07-31"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.1397
+  },
+  {
+   "compute_multiplier_vs_h100": 2.5,
+   "fabric_profile": "gb300-nvl72-800g",
+   "oversubscription": "1:1 non-blocking",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x2.5 (sensitivity)",
+   "step_time_s": 2.8541,
+   "exposed_comm_s": 0.3661,
+   "exposed_comm_share": 0.1283,
+   "mfu": 0.3672,
+   "productive_accelerators": 10301.3,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 72,
+      "bandwidth_gbps_per_accelerator_unidirectional": 7200.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 800.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 1.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA NVL72 AI Factory reference architecture: fifth-generation NVLink up to 1800 GB/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "NVIDIA GB300 NVL72 product page: ConnectX-8 SuperNIC, 800 Gb/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.scaleup_domain": {
+      "source": "NVIDIA GB300 NVL72 product page: 72-GPU NVLink domain",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "design point: non-blocking spine (scenario, not a measured deployment)",
+      "as_of": "2026-12-07",
+      "basis": "scenario assumption"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.1346
+  },
+  {
+   "compute_multiplier_vs_h100": 2.5,
+   "fabric_profile": "vera-rubin-nvl72-1600g",
+   "oversubscription": "1:7 (Llama 3 published)",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x2.5 (sensitivity)",
+   "step_time_s": 2.6645,
+   "exposed_comm_s": 0.1919,
+   "exposed_comm_share": 0.072,
+   "mfu": 0.3933,
+   "productive_accelerators": 11034.3,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 72,
+      "bandwidth_gbps_per_accelerator_unidirectional": 14400.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 1600.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 7.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: NVLink 6, 3.6 TB/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: ConnectX-9, 1.6 Tb/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.scaleup_domain": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: 72-GPU NVLink 6 domain",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "SOURCES.md S3, arXiv:2407.21783",
+      "as_of": "2024-07-31"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.223
+  },
+  {
+   "compute_multiplier_vs_h100": 2.5,
+   "fabric_profile": "vera-rubin-nvl72-1600g",
+   "oversubscription": "1:1 non-blocking",
+   "accelerators": 16384,
+   "accelerator_compute": "H100-SXM x2.5 (sensitivity)",
+   "step_time_s": 2.6619,
+   "exposed_comm_s": 0.1895,
+   "exposed_comm_share": 0.0712,
+   "mfu": 0.3937,
+   "productive_accelerators": 11045.1,
+   "fabric_qualification": {
+    "schema": "fabric-qualification/v1",
+    "status": "QUALIFIED",
+    "evidence_class": "simulated",
+    "accelerator": "H100-SXM",
+    "accelerators": 16384,
+    "fabric": {
+     "scale_up": {
+      "domain_size": 72,
+      "bandwidth_gbps_per_accelerator_unidirectional": 14400.0
+     },
+     "scale_out": {
+      "bandwidth_gbps_per_accelerator": 1600.0,
+      "full_bisection_pod_size": 3072,
+      "oversubscription": 1.0,
+      "net_efficiency": 0.85
+     },
+     "sites": 1
+    },
+    "single_fabric": true,
+    "provenance": {
+     "accelerator.scaleup_bw_gbps": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: NVLink 6, 3.6 TB/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "accelerator.nic_bw_gbps": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: ConnectX-9, 1.6 Tb/s per GPU",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.scaleup_domain": {
+      "source": "NVIDIA Vera Rubin NVL72 product page: 72-GPU NVLink 6 domain",
+      "as_of": "2026-12-07",
+      "basis": "retrieval date"
+     },
+     "topology.pod_size": {
+      "source": "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth",
+      "as_of": "2024-07-31"
+     },
+     "topology.oversubscription": {
+      "source": "design point: non-blocking spine (scenario, not a measured deployment)",
+      "as_of": "2026-12-07",
+      "basis": "scenario assumption"
+     }
+    },
+    "oldest_as_of": "2024-07-31",
+    "note": "Modelled fabric of a scenario configuration; not a measurement of a deployed cluster."
+   },
+   "productive_vs_h100_fabric_same_compute": 1.2166
+  }
+ ]
+}

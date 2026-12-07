@@ -240,6 +240,9 @@ class ScenarioConfig:
     scaling_mode: str = "strong"  # strong | weak
     max_global_batch_seqs: int = 8192
     notes: str = ""
+    # Dated source for each fabric parameter (see netcap.fabric.FABRIC_FIELDS).
+    # Required for scenarios loaded from files; None for scenarios built in code.
+    fabric_provenance: Optional[Dict[str, Dict[str, str]]] = None
 
     def __post_init__(self) -> None:
         if self.topology.spans:
@@ -319,9 +322,20 @@ def scenario_from_dict(data: Dict[str, Any]) -> ScenarioConfig:
 
 
 def load_scenario(path: str | Path) -> ScenarioConfig:
-    """Load a scenario from a YAML file."""
+    """Load a scenario from a YAML file.
+
+    The file must qualify its fabric: every parameter in
+    :data:`netcap.fabric.FABRIC_FIELDS` needs a dated source in a
+    ``fabric_provenance`` block, or the load is refused with
+    :class:`netcap.fabric.FabricQualificationError`. Capacity is a property of
+    a coherent cluster, not of an accelerator count.
+    """
+    from .fabric import validate_fabric_provenance
+
     with open(path, "r", encoding="utf-8") as handle:
-        return scenario_from_dict(yaml.safe_load(handle))
+        data = yaml.safe_load(handle)
+    provenance = validate_fabric_provenance(data)
+    return scenario_from_dict({**data, "fabric_provenance": provenance})
 
 
 def save_scenario(scenario: ScenarioConfig, path: str | Path) -> None:
