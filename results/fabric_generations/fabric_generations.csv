@@ -1,0 +1,13 @@
+compute_multiplier_vs_h100,fabric_profile,oversubscription,accelerators,accelerator_compute,step_time_s,exposed_comm_s,exposed_comm_share,mfu,productive_accelerators,productive_vs_h100_fabric_same_compute
+1.0,hgx-h100-8gpu-400g,1:7 (Llama 3 published),16384,H100-SXM x1.0 (sensitivity),6.9421,0.7379,0.1063,0.3774,10587.8,1.0
+1.0,hgx-h100-8gpu-400g,1:1 non-blocking,16384,H100-SXM x1.0 (sensitivity),6.9219,0.7193,0.1039,0.3785,10618.7,1.0
+1.0,gb300-nvl72-800g,1:7 (Llama 3 published),16384,H100-SXM x1.0 (sensitivity),6.5428,0.3709,0.0567,0.4004,11233.9,1.061
+1.0,gb300-nvl72-800g,1:1 non-blocking,16384,H100-SXM x1.0 (sensitivity),6.5376,0.3661,0.056,0.4007,11242.9,1.0588
+1.0,vera-rubin-nvl72-1600g,1:7 (Llama 3 published),16384,H100-SXM x1.0 (sensitivity),6.348,0.1919,0.0302,0.4127,11578.7,1.0936
+1.0,vera-rubin-nvl72-1600g,1:1 non-blocking,16384,H100-SXM x1.0 (sensitivity),6.3454,0.1895,0.0299,0.4129,11583.4,1.0908
+2.5,hgx-h100-8gpu-400g,1:7 (Llama 3 published),16384,H100-SXM x2.5 (sensitivity),3.2586,0.7379,0.2264,0.3216,9022.5,1.0
+2.5,hgx-h100-8gpu-400g,1:1 non-blocking,16384,H100-SXM x2.5 (sensitivity),3.2383,0.7193,0.2221,0.3236,9079.0,1.0
+2.5,gb300-nvl72-800g,1:7 (Llama 3 published),16384,H100-SXM x2.5 (sensitivity),2.8593,0.3709,0.1297,0.3665,10282.6,1.1397
+2.5,gb300-nvl72-800g,1:1 non-blocking,16384,H100-SXM x2.5 (sensitivity),2.8541,0.3661,0.1283,0.3672,10301.3,1.1346
+2.5,vera-rubin-nvl72-1600g,1:7 (Llama 3 published),16384,H100-SXM x2.5 (sensitivity),2.6645,0.1919,0.072,0.3933,11034.3,1.223
+2.5,vera-rubin-nvl72-1600g,1:1 non-blocking,16384,H100-SXM x2.5 (sensitivity),2.6619,0.1895,0.0712,0.3937,11045.1,1.2166
