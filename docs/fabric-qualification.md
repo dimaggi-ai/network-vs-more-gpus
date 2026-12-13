@@ -4,25 +4,27 @@
 
 ## What changed
 
-- `netcap.fabric` defines the `fabric-qualification/v1` block and refuses scenario files without a dated fabric. The fields it covers are listed in `FABRIC_FIELDS`:
+- `netcap.fabric` emits `netcap-fabric-simulation/v1` and refuses scenario files without a dated fabric. The fields it covers are listed in `FABRIC_FIELDS`:
   - scale-up domain size and bandwidth;
   - scale-out bandwidth per accelerator;
   - full-bisection pod size;
   - cross-pod oversubscription.
 - `load_scenario` refuses a scenario file with `FabricQualificationError` (a `ValueError`) when either of these is true:
   - a fabric parameter has no non-empty source and ISO `as_of` date;
-  - a value is non-finite, non-positive, or an oversubscription below 1.
-- Scenarios built in code (sweeps, `replace_nested`) are reported `UNQUALIFIED` rather than refused.
-- A multi-hall scenario is reported with `single_fabric: false`. A span between halls is not one fabric.
-- The three shipped scenarios now carry `fabric_provenance` blocks. Their numerical outputs are unchanged:
-  - `make test` passes;
-  - both validation registries pass;
-  - `run_experiments.py` and `run_span_experiments.py` regenerate byte-identical result data;
-  - only the `.meta.json` scenario digests would move, and those were not committed.
+  - a value is non-numeric, boolean, non-finite, non-positive, exceeds 10¹⁵, or is an oversubscription below 1. The scale-up domain and pod size must be integers.
+- The `as_of` date must be a calendar day in `YYYY-MM-DD` form on or before today in UTC. YAML can supply it quoted or bare. Compact dates, week dates and timestamps fail validation.
+- Scenarios built in code (sweeps, `replace_nested`) require complete, dated provenance for `QUALIFIED`. Missing provenance yields `UNQUALIFIED`. Invalid supplied provenance also yields `UNQUALIFIED` with a reason and no `oldest_as_of` date. Restore valid provenance and rerun to recover.
+- `replace_nested` removes the cited source of each overridden fabric parameter. A sweep needs a subsequent assignment of fresh `fabric_provenance` to restore qualification. Replacing the entire accelerator or topology object also drops citations for the changed fields. The original scenario stays unchanged.
+- A multi-hall scenario reports `single_fabric: false` and `UNQUALIFIED` because it requires separate site checks.
+- `QUALIFIED` means the five model parameters are sourced for one simulated fabric. This schema makes no claim about physical placement, storage or workload fit.
 
 ## Fabric-generation rerun (SIMULATED)
 
-`experiments/fabric_generations.py` holds the H100 study baseline fixed (`reference_405b_16k`: model, plan tp8 × pp16 × dp128, reliability) and swaps only the fabric. It also includes a compute sensitivity of ×1.0 and ×2.5 H100 dense BF16 throughput. That sensitivity is not a specification of any accelerator.
+`experiments/fabric_generations.py` loads [the H100 study baseline](../configs/scenarios/reference_405b_16k.yaml), [GB300 fabric](../configs/scenarios/reference_405b_16k_gb300_nvl72.yaml) and [Vera Rubin fabric](../configs/scenarios/reference_405b_16k_vera_rubin_nvl72.yaml) through the same scenario validator. It rejects changes to fixed baseline inputs. Only the scale-up domain and two line rates may differ between files. Each runs at 1:7 and 1:1 oversubscription with compute sensitivities of ×1.0 and ×2.5 H100 dense BF16 throughput.
+
+The plan remains tp8 × pp16 × dp128 with 16,384 GPUs. A pod of 3,072 and a job of 16,384 leave partial groups of 72. Both NVL72 cases explicitly assume this geometry and the inter-pod ratios. The table shows a fixed-plan counterfactual. It cannot establish a feasible NVL72 rack allocation, sustained fabric throughput or a production capacity increase.
+
+The [NVIDIA technical blog](https://developer.nvidia.com/blog/inside-the-nvidia-rubin-platform-six-new-chips-one-ai-supercomputer/) gives 3.6 TB/s bidirectional NVLink per Vera Rubin GPU. The model takes half for each direction, yielding 14,400 Gb/s. The [reference architecture](https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/system-hardware) gives up to 1.6 Tb/s per GPU, modelled as line rate. Each YAML file carries field-level dates and sources.
 
 | Compute | Fabric profile (sources dated in the JSON) | Exposed comm share (1:7) | MFU (1:7) | Productive accelerators vs H100 fabric |
 |---|---|---|---|---|
@@ -35,9 +37,9 @@
 
 Reading:
 - Faster accelerators on an unchanged fabric lose useful capacity to communication. At ×2.5 compute, the exposed share roughly doubles, from 10.6% to 22.6%.
-- A current-generation fabric recovers 14–22% productive accelerators at that compute level.
+- In this fixed-plan simulation, switching fabric inputs increases productive accelerator equivalents by 14–22% at that compute level.
 - With this fixed plan, cross-pod oversubscription (1:7 against 1:1) moves results by under 1%, because only data-parallel traffic crosses pods.
 
 This is a fabric-isolation counterfactual, not a GB300 or Vera Rubin prediction: those parts also change memory, power and cost, and the plan would be re-optimised. It addresses AIR-network-vs-more-gpus-001 only partly: the plan is still fixed.
 
-Outputs: `results/fabric_generations/fabric_generations.{json,csv}`. Each row carries its `fabric-qualification/v1` block.
+Reproduce the [JSON](../results/fabric_generations/fabric_generations.json) and [CSV](../results/fabric_generations/fabric_generations.csv) with `python experiments/fabric_generations.py`. JSON includes each simulation block. CSV includes the schema, status, evidence class, scenario and geometry for each row.

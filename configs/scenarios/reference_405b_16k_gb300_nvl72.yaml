@@ -1,0 +1,98 @@
+# SIMULATED fabric counterfactual. H100 compute, memory, reliability and
+# tp8 / pp16 / dp128 are fixed at reference_405b_16k for comparability.
+# Both 3,072 and 16,384 leave partial 72-GPU groups. This scenario tests
+# sensitivity to the fabric, without specifying a valid rack placement.
+name: reference_405b_16k_gb300_nvl72
+
+model:
+  name: llama3-405b
+  n_layers: 126            # [published]
+  hidden: 16384            # [published]
+  n_params: 4.05e11        # [published]
+  seq_len: 8192            # [published] pre-training stage sequence length
+  vocab: 128256            # [published]
+  n_heads: 128             # [published]
+  n_kv_heads: 8            # [published] grouped-query attention
+  ffn_multiplier: 3.25     # [published] SwiGLU ratio implied by the model card
+
+accelerator:
+  name: H100-SXM
+  peak_flops_bf16: 9.895e14   # [published] 989.5 TFLOP/s dense BF16, no sparsity
+  memory_gb: 80               # [published]
+  scaleup_bw_gbps: 7200  # [scenario] unidirectional line rate
+  nic_bw_gbps: 800  # [scenario] per-GPU line rate
+  accelerators_per_node: 8    # [published]
+
+topology:
+  scaleup_domain: 72       # [scenario] NVL72 domain
+  pod_size: 3072           # [assumed] baseline pod retained
+  oversubscription: 7.0    # [assumed] baseline ratio retained
+  alpha_scaleup_us: 2.0    # [assumed]
+  alpha_pod_us: 6.0        # [assumed]
+  alpha_xpod_us: 15.0      # [assumed]
+  net_efficiency: 0.85     # [assumed] achievable fraction of line rate
+
+parallelism:
+  tp: 8                    # [published]
+  pp: 16                   # [published]
+  cp: 1                    # [published] for the 8K-sequence pre-training stage
+  dp: 128                  # [published] 8*16*1*128 = 16384
+  micro_batch: 1           # [assumed]
+  global_batch_seqs: 2048  # [published] 16M tokens per step at 8192 sequence length
+  zero_stage: 1            # [assumed]
+  interleave_factor: 8     # [assumed] paper describes an interleaved schedule
+  sequence_parallel: true  # [assumed]
+  recompute: selective     # [published] selective activation checkpointing
+  overlap_dp: 0.85         # [assumed]
+  overlap_tp: 0.10         # [assumed] tensor-parallel collectives are on the critical path
+  overlap_pp: 0.70         # [assumed]
+  overlap_cp: 0.30         # [assumed]
+  grad_bytes: 4            # [assumed] FP32 gradient reduction
+  act_bytes: 2             # [published] BF16 activations
+
+reliability:
+  failure_rate_per_node_day: 5.0e-3   # [published] Meta HPCA 2025, SOURCES.md S2
+  detect_time_s: 120                   # [assumed]
+  restart_time_s: 300                  # [assumed]
+  checkpoint_interval_s: null          # null selects the Daly optimum
+  checkpoint_write_s: 20               # [assumed] bounded by the paper's 1-4 GB per GPU against a fabric it says sustains bursty writes
+  checkpoint_blocking_fraction: 1.0    # [published] the paper describes blocking writes it aims to shorten
+  repair_time_s: 3600                  # [assumed]
+  spare_fraction: 0.03                 # [assumed] cluster held 24K GPUs while the job used up to 16K and failures were handled by automation; exact reserve not published
+  straggler_cv: 0.02                   # [assumed] gives a ~9 percent synchronization tax at 16K, consistent with reported straggler magnitudes; swept in E7
+  failslow_prob_per_node: 0.0
+  failslow_slowdown: 1.0
+  stranded_fraction: 0.0
+
+kernel:
+  kernel_efficiency: 0.5706  # [calibrated] fitted to the published 8,192-GPU anchor; see validation/VALIDATION_REPORT.md
+
+window_days: 30.0
+scaling_mode: strong
+notes: >
+  SIMULATED gb300-nvl72-800g fabric on the fixed H100 study plan.
+  Pod size and accelerator count are not divisible by 72.
+  Results describe a counterfactual with no rack-packing guarantee.
+
+fabric_provenance:
+  accelerator.scaleup_bw_gbps:
+    source: 'https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/components: fifth-generation NVLink up to 1,800 GB/s per GPU (bidirectional)
+      = 7,200 Gbit/s per direction'
+    as_of: '2026-12-07'
+    basis: retrieval date
+  accelerator.nic_bw_gbps:
+    source: 'https://www.nvidia.com/en-us/data-center/gb300-nvl72/: ConnectX-8 SuperNIC, 800 Gb/s network connectivity per GPU'
+    as_of: '2026-12-07'
+    basis: retrieval date
+  topology.scaleup_domain:
+    source: 'https://www.nvidia.com/en-us/data-center/gb300-nvl72/: 72 Blackwell Ultra GPUs in one NVLink domain'
+    as_of: '2026-12-07'
+    basis: retrieval date
+  topology.pod_size:
+    source: Scenario assumption. Retain 3072 accelerators per full-bisection pod for comparison with the H100 baseline. The pod has a partial NVL72 domain.
+    as_of: '2026-12-13'
+    basis: scenario assumption
+  topology.oversubscription:
+    source: Scenario assumption. Retain the baseline 1:7 ratio across pods to isolate fabric line rates.
+    as_of: '2026-12-13'
+    basis: scenario assumption

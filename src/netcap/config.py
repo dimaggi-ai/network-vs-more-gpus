@@ -363,4 +363,18 @@ def replace_nested(scenario: ScenarioConfig, **overrides: Any) -> ScenarioConfig
         current = getattr(scenario, section)
         new_kwargs[section] = dataclasses.replace(current, **attrs)
     new_kwargs.update(top)
+    # A sweep changes an input, so the old citation no longer supports it.
+    # Reattach new sources explicitly after applying the parameter changes.
+    from .fabric import FABRIC_FIELDS
+
+    prov = new_kwargs.get("fabric_provenance", scenario.fabric_provenance)
+    if prov:
+        retained = dict(prov)
+        for path in FABRIC_FIELDS:
+            section, attr = path.split(".")
+            if path in overrides or (
+                section in top and getattr(top[section], attr) != getattr(getattr(scenario, section), attr)
+            ):
+                retained.pop(path, None)
+        new_kwargs["fabric_provenance"] = retained
     return dataclasses.replace(scenario, **new_kwargs)

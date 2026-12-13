@@ -1,6 +1,9 @@
 """Fabric qualification: refusal, recovery and the qualification block (tracker #143)."""
 
 import copy
+from dataclasses import replace
+import json
+import datetime as dt
 import math
 from pathlib import Path
 
@@ -8,10 +11,18 @@ import pytest
 import yaml
 
 from netcap.config import load_scenario, replace_nested
+from netcap.metrics import rescale_pool
 from netcap.fabric import FABRIC_FIELDS, FabricQualificationError, fabric_qualification, validate_fabric_provenance
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENARIOS = sorted((ROOT / "configs" / "scenarios").glob("*.yaml"))
+
+# Strict provenance fixtures shared with the other fabric-qualification consumers.
+INVALID_DATES = (
+    "2099-01-01", "20261207", "2024-W01-1", "2023-02-29", "2024-2-9",
+    " 2024-02-29", "2024-02-29 ", "2024-02-29T00:00:00Z", "late 2026",
+    None, True, 20261207, dt.datetime(2024, 2, 29),
+)
 
 
 def _raw(name="llama3_405b_16k"):
@@ -28,7 +39,7 @@ def _write(tmp_path, data):
 def test_every_shipped_scenario_is_fabric_qualified(path):
     s = load_scenario(path)
     q = fabric_qualification(s)
-    assert q["schema"] == "fabric-qualification/v1"
+    assert q["schema"] == "netcap-fabric-simulation/v1"
     assert q["status"] == "QUALIFIED"
     assert set(q["provenance"]) == set(FABRIC_FIELDS)
     assert q["oldest_as_of"] is not None
@@ -54,8 +65,10 @@ def test_each_undated_or_unsourced_field_is_refused(tmp_path, field):
             del entry["as_of"]
         else:
             entry["as_of"] = "Q3 2024"
-        with pytest.raises(FabricQualificationError):
+        with pytest.raises(FabricQualificationError) as error:
             load_scenario(_write(tmp_path, data))
+        expected = {"drop": "is missing", "no_source": ".source", "no_date": "as_of", "bad_date": "as_of"}
+        assert field in str(error.value) and expected[mutation] in str(error.value)
 
 
 @pytest.mark.parametrize("field,bad", [
@@ -68,8 +81,54 @@ def test_non_finite_or_out_of_domain_fabric_values_are_refused(field, bad):
     data = _raw()
     section, attr = field.split(".")
     data[section][attr] = bad
-    with pytest.raises(FabricQualificationError):
+    with pytest.raises(FabricQualificationError) as error:
         validate_fabric_provenance(data)
+    assert str(error.value).startswith(f"{field} must be")
+
+
+@pytest.mark.parametrize("bad", INVALID_DATES)
+def test_provenance_rejects_noncanonical_or_future_dates(bad):
+    data = _raw()
+    for field in FABRIC_FIELDS:
+        entry = data["fabric_provenance"][field]
+        entry["as_of"] = bad
+        with pytest.raises(FabricQualificationError) as error:
+            validate_fabric_provenance(data)
+        assert f"fabric_provenance[{field!r}]" in str(error.value)
+        assert "as_of" in str(error.value) and "YYYY-MM-DD" in str(error.value)
+        entry["as_of"] = "2024-02-29"
+        assert validate_fabric_provenance(data)[field]["as_of"] == "2024-02-29"
+
+
+def test_dates_from_yaml_allow_today_utc_and_refuse_tomorrow(tmp_path):
+    data = _raw()
+    field = "topology.oversubscription"
+    entry = data["fabric_provenance"][field]
+    today = dt.datetime.now(dt.timezone.utc).date()
+    tomorrow = today + dt.timedelta(days=1)
+    for bad in (tomorrow, tomorrow.isoformat(), "20261207", dt.datetime(2024, 2, 29)):
+        entry["as_of"] = bad
+        with pytest.raises(FabricQualificationError, match="as_of"):
+            load_scenario(_write(tmp_path, data))
+    for good in (today, today.isoformat(), dt.date(2024, 2, 29)):
+        entry["as_of"] = good
+        scenario = load_scenario(_write(tmp_path, data))
+        q = fabric_qualification(scenario)
+        assert q["status"] == "QUALIFIED"
+        assert q["provenance"][field]["as_of"] == str(good)
+
+
+def test_mutated_scenario_cannot_retain_qualification_with_invalid_dates():
+    scenario = load_scenario(ROOT / "configs" / "scenarios" / "llama3_405b_16k.yaml")
+    prov = copy.deepcopy(scenario.fabric_provenance)
+    field = "accelerator.nic_bw_gbps"
+    for bad in ("2099-01-01", "20261207", None):
+        prov[field]["as_of"] = bad
+        q = fabric_qualification(replace_nested(scenario, fabric_provenance=prov))
+        assert q["status"] == "UNQUALIFIED"
+        assert q["oldest_as_of"] is None
+        assert "as_of" in q["reason"] and field in q["reason"]
+    assert fabric_qualification(scenario)["status"] == "QUALIFIED"
 
 
 def test_unknown_provenance_key_is_refused():
@@ -84,8 +143,9 @@ def test_corrected_input_recovers_original_scenario(tmp_path):
     data = _raw()
     broken = copy.deepcopy(data)
     del broken["fabric_provenance"]["topology.pod_size"]
-    with pytest.raises(FabricQualificationError):
+    with pytest.raises(FabricQualificationError) as error:
         load_scenario(_write(tmp_path, broken))
+    assert str(error.value) == "fabric_provenance['topology.pod_size'] is missing"
     assert load_scenario(_write(tmp_path, data)) == good
 
 
@@ -102,6 +162,8 @@ def test_multi_hall_scenario_is_not_reported_as_one_fabric():
                                    "topology.span_bw_gbps": 3200.0, "topology.alpha_span_us": 500.0})
     q = fabric_qualification(spanned)
     assert q["single_fabric"] is False and q["fabric"]["sites"] == 2
+    assert q["status"] == "UNQUALIFIED"
+    assert "multi-hall" in q["reason"]
 
 
 def test_qualification_values_match_the_scenario():
@@ -111,3 +173,97 @@ def test_qualification_values_match_the_scenario():
     assert q["fabric"]["scale_out"]["bandwidth_gbps_per_accelerator"] == s.accelerator.nic_bw_gbps
     assert math.isclose(q["fabric"]["scale_out"]["oversubscription"], s.topology.oversubscription)
     assert q["accelerators"] == s.parallelism.world_size
+
+
+@pytest.mark.parametrize("path", FABRIC_FIELDS)
+def test_unrepresentable_fabric_values_fail_before_conversion(path):
+    data = _raw()
+    section, field = path.split(".")
+    for value in (10**400, 10**15 + 1, "8", None, False):
+        data[section][field] = value
+        with pytest.raises(FabricQualificationError) as failure:
+            validate_fabric_provenance(data)
+        assert path in str(failure.value)
+    data[section][field] = 10**15
+    assert validate_fabric_provenance(data)[path]["source"]
+
+
+@pytest.mark.parametrize("field", ["scaleup_domain", "pod_size"])
+def test_integral_sizes_cannot_be_truncated_while_loading_or_reporting(field, tmp_path):
+    data = _raw()
+    original = load_scenario(_write(tmp_path, data))
+    for value in (8.5, 8.0, "8.5", True, 10**400):
+        data["topology"][field] = value
+        with pytest.raises(FabricQualificationError, match=field):
+            load_scenario(_write(tmp_path, data))
+        with pytest.raises(FabricQualificationError, match=field):
+            fabric_qualification(replace_nested(original, **{"topology." + field: value}))
+
+
+@pytest.mark.parametrize("path", FABRIC_FIELDS)
+def test_sweep_clears_only_overridden_citations_and_recovers(path):
+    base = load_scenario(ROOT / "configs/scenarios/reference_405b_16k.yaml")
+    section, field = path.split(".")
+    original = getattr(base, section)
+    changed = getattr(original, field) * 2
+    if path == "accelerator.nic_bw_gbps":
+        changed = 1600
+    before = copy.deepcopy(base.fabric_provenance)
+    for varied in (replace_nested(base, **{path: changed}),
+                   replace_nested(base, **{section: replace(original, **{field: changed})}),
+                   replace_nested(base, fabric_provenance=before, **{path: changed})):
+        assert set(varied.fabric_provenance) == set(FABRIC_FIELDS) - {path}
+        q = fabric_qualification(varied)
+        assert q["status"] == "UNQUALIFIED" and path in q["reason"]
+        scaled = rescale_pool(varied, base.n_pool)
+        assert scaled is not None and fabric_qualification(scaled)["status"] == "UNQUALIFIED"
+        corrected = dict(varied.fabric_provenance)
+        corrected[path] = {"source": "synthetic sweep assumption", "as_of": "2024-02-29"}
+        recovered = fabric_qualification(replace_nested(varied, fabric_provenance=corrected))
+        assert recovered["status"] == "QUALIFIED"
+        assert recovered["provenance"][path] == corrected[path]
+    assert base.fabric_provenance == before
+    unrelated = replace_nested(base, **{"kernel.kernel_efficiency": 0.5})
+    assert fabric_qualification(unrelated)["status"] == "QUALIFIED"
+
+
+def test_published_fabric_comparison_uses_checked_scenario_inputs(tmp_path, monkeypatch):
+    from experiments import fabric_generations as experiment
+
+    rows = experiment.run()
+    assert len(rows) == 12
+    published = json.loads((ROOT / "results/fabric_generations/fabric_generations.json").read_text())
+    assert rows == published["rows"]
+    for row in rows:
+        q = row["fabric_qualification"]
+        assert q["status"] == "QUALIFIED"
+        assert q["schema"] == "netcap-fabric-simulation/v1"
+        assert q["evidence_class"] == "simulated"
+        if "nvl72" in row["fabric_profile"]:
+            pod = q["provenance"]["topology.pod_size"]
+            assert "assumption" in pod["basis"] and "3072" in pod["source"]
+            assert "arXiv" not in pod["source"]
+            assert "assumption" in q["provenance"]["topology.oversubscription"]["basis"]
+            assert "counterfactual" in row["geometry"]
+        if "rubin" in row["fabric_profile"]:
+            for field in ("accelerator.scaleup_bw_gbps", "accelerator.nic_bw_gbps"):
+                assert "developer.nvidia.com/blog/" in q["provenance"][field]["source"]
+
+    for pid in ("gb300-nvl72-800g", "vera-rubin-nvl72-1600g"):
+        with monkeypatch.context() as patch:
+            path = experiment.PROFILES[pid]
+            assert path.is_file() and path.suffix == ".yaml"
+            raw = yaml.safe_load(path.read_text())
+            del raw["fabric_provenance"]["topology.pod_size"]
+            patch.setitem(experiment.PROFILES, pid, _write(tmp_path, raw))
+            with pytest.raises(FabricQualificationError, match="topology.pod_size"):
+                experiment.run()
+
+    # Duplicating the baseline into YAML must not introduce another experimental factor.
+    with monkeypatch.context() as patch:
+        pid = "gb300-nvl72-800g"
+        raw = yaml.safe_load(experiment.PROFILES[pid].read_text())
+        raw["kernel"]["kernel_efficiency"] = 0.99
+        patch.setitem(experiment.PROFILES, pid, _write(tmp_path, raw))
+        with pytest.raises(ValueError, match="fixed baseline"):
+            experiment.run()
