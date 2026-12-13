@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 307" role="img">
+<title>Bandwidth wins under two comparison sets</title><rect width="860" height="307" fill="#f5f8fb"/>
+<g fill="#142d44" font-family="sans-serif">
+<text x="22" y="35" font-size="24" font-weight="bold">Bandwidth wins under two comparison sets</text>
+<text x="22" y="65" font-size="16">SIMULATED · decision grid  /  Share of eligible cells (%)</text>
+<text x="22" y="105" font-size="17">16,384 pair  (14/60)</text>
+<rect x="320" y="88" width="407" height="23" fill="#e1e8ef"/>
+<rect x="320" y="88" width="379.867" height="23" fill="#096b68"/>
+<text x="831" y="105" text-anchor="end" font-size="17">23.333</text>
+<text x="22" y="147" font-size="17">16,384 full  (0/60)</text>
+<rect x="320" y="130" width="407" height="23" fill="#e1e8ef"/>
+<rect x="320" y="130" width="0.000" height="23" fill="#096b68"/>
+<text x="831" y="147" text-anchor="end" font-size="17">0.000</text>
+<text x="22" y="189" font-size="17">65,536 pair  (8/36)</text>
+<rect x="320" y="172" width="407" height="23" fill="#e1e8ef"/>
+<rect x="320" y="172" width="361.778" height="23" fill="#335997"/>
+<text x="831" y="189" text-anchor="end" font-size="17">22.222</text>
+<text x="22" y="231" font-size="17">65,536 full  (5/36)</text>
+<rect x="320" y="214" width="407" height="23" fill="#e1e8ef"/>
+<rect x="320" y="214" width="226.111" height="23" fill="#335997"/>
+<text x="831" y="231" text-anchor="end" font-size="17">13.889</text>
+<text x="320" y="288" font-size="15">0</text><text x="727" y="288" text-anchor="end" font-size="15">25</text></g></svg>
