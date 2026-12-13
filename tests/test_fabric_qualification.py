@@ -104,10 +104,33 @@ def test_sidecar_reports_exact_baseline_and_refuses_invalid_inputs_before_writin
         experiment.write("example", frame, scenario, "synthetic metadata test")
         sidecar = json.loads((raw / "example.meta.json").read_text())
         assert sidecar["fabric_qualification"] == fabric_qualification(scenario)
+        assert sidecar["fabric_qualification_applies_to"] == "baseline_scenario"
+        assert sidecar["row_qualification_status"] == "UNQUALIFIED"
         assert sidecar["baseline_scenario"] == scenario.name
         assert sidecar["baseline_digest"] == experiment.scenario_digest(scenario)
         assert sidecar["rows"] == len(frame)
         assert (raw / "example.csv").read_text() == frame.to_csv(index=False)
+
+
+@pytest.mark.parametrize("runner,case,name", [
+    ("run_experiments", "e2", "e2_sea_by_regime"),
+    ("run_span_experiments", "s7", "s7_stitch_sea"),
+])
+def test_qualified_baseline_does_not_qualify_sweep_rows(runner, case, name, tmp_path, monkeypatch):
+    experiment = import_module("experiments." + runner)
+    raw = tmp_path / "raw"
+    monkeypatch.setattr(experiment, "ROOT", tmp_path)
+    monkeypatch.setattr(experiment, "RAW", raw)
+    monkeypatch.setattr(experiment, "git_commit", lambda: "synthetic")
+    assert experiment.main([case]) == 0
+    frame = pd.read_csv(raw / f"{name}.csv")
+    assert frame["regime"].nunique() > 1
+    sidecar = json.loads((raw / f"{name}.meta.json").read_text())
+    assert sidecar["rows"] == len(frame)
+    assert sidecar["fabric_qualification"] == fabric_qualification(load_scenario(experiment.BASELINE))
+    assert sidecar["fabric_qualification"]["status"] == "QUALIFIED"
+    assert sidecar["fabric_qualification_applies_to"] == "baseline_scenario"
+    assert sidecar["row_qualification_status"] == "UNQUALIFIED"
 
 
 def test_missing_provenance_block_is_refused(tmp_path):

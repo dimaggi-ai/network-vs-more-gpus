@@ -22,7 +22,12 @@
 
 The `netcap` CLI reports `fabric_qualification` alongside the accounting results for the supplied scenario. The block describes simulated fabric inputs, including when the accounting method is analytical. Check `fabric_qualification.status` before interpreting a capacity estimate.
 
-Both experiment runners include the same block in each new `*.meta.json` sidecar. It applies to `baseline_scenario` only. A sweep can change the links or span multiple halls, so the baseline status cannot establish the status of an individual row. Historical raw files remain unchanged. A missing block in an older sidecar provides no qualification evidence.
+Both experiment runners include the same block in each new `*.meta.json` sidecar. Read the two fields alongside that block before interpreting the CSV.
+
+- `fabric_qualification_applies_to: "baseline_scenario"` limits the block to the input identified by `baseline_scenario` and `baseline_digest`.
+- `row_qualification_status: "UNQUALIFIED"` applies to every CSV row, even when the baseline is `QUALIFIED`. Neither runner qualifies individual rows. A sweep can change links or span multiple halls.
+
+Historical files remain unchanged. Treat rows without an explicit qualification as unqualified. A missing baseline block provides no qualification evidence.
 
 ## Fabric-generation rerun (SIMULATED)
 

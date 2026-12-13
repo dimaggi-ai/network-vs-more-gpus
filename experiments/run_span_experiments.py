@@ -90,6 +90,8 @@ def write(name: str, frame: pd.DataFrame, scenario: ScenarioConfig, notes: str) 
         "baseline_scenario": scenario.name,
         "baseline_digest": scenario_digest(scenario),
         "fabric_qualification": qualification,
+        "fabric_qualification_applies_to": "baseline_scenario",
+        "row_qualification_status": "UNQUALIFIED",
         "rows": len(frame),
         "notes": notes,
     }
