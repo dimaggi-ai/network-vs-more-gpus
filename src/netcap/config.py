@@ -15,7 +15,7 @@ import dataclasses
 import math
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Mapping, Optional
 
 import yaml
 
@@ -240,6 +240,9 @@ class ScenarioConfig:
     scaling_mode: str = "strong"  # strong | weak
     max_global_batch_seqs: int = 8192
     notes: str = ""
+    # Dated source for each fabric parameter (see netcap.fabric.FABRIC_FIELDS).
+    # Required for scenarios loaded from files; None for scenarios built in code.
+    fabric_provenance: Optional[Dict[str, Dict[str, str]]] = None
 
     def __post_init__(self) -> None:
         if self.topology.spans:
@@ -277,12 +280,13 @@ def _coerce(section_type: type, values: Dict[str, Any], strict_fields: tuple[str
     PyYAML follows YAML 1.1, which does not recognize ``4.05e11`` as a float
     because the exponent lacks a sign. Rather than requiring configs to be
     written defensively, legacy values are coerced against the dataclass annotations.
-    Span scalars and the active named degree explicitly bypass that legacy path.
+    Span scalars, the active named degree and network efficiency bypass that legacy path.
     """
     hints = {f.name: f.type for f in dataclasses.fields(section_type)}
     out: Dict[str, Any] = {}
     for key, value in values.items():
-        if key in strict_fields or (section_type is TopologySpec and key in ("halls", "alpha_span_us", "span_bw_gbps")):
+        if key in strict_fields or (section_type is TopologySpec and key in (
+                "halls", "alpha_span_us", "span_bw_gbps", "net_efficiency")):
             out[key] = value
             continue
         target = hints.get(key)
@@ -318,10 +322,51 @@ def scenario_from_dict(data: Dict[str, Any]) -> ScenarioConfig:
     return ScenarioConfig(**kwargs)
 
 
+class _ScenarioLoader(yaml.SafeLoader):
+    """Keep PyYAML's safe constructors, but never silently replace a scenario field."""
+
+    def flatten_mapping(self, node: yaml.MappingNode) -> None:
+        # PyYAML removes << during expansion. Catch repeated merge directives first,
+        # then check the combined keys before any values can overwrite one another.
+        merges = [key for key, _ in node.value if key.tag == "tag:yaml.org,2002:merge"]
+        if len(merges) > 1:
+            raise ValueError(f"duplicate YAML key '<<' at line {merges[1].start_mark.line + 1}")
+        super().flatten_mapping(node)
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node)
+            if key in seen:
+                raise ValueError(
+                    f"duplicate YAML key {key_node.value[:80]!r} at line {key_node.start_mark.line + 1}"
+                )
+            seen.add(key)
+
+
 def load_scenario(path: str | Path) -> ScenarioConfig:
-    """Load a scenario from a YAML file."""
+    """Load a scenario from a YAML file.
+
+    Keys must be unique at every level, including after YAML merges.
+    The file must qualify its fabric: every parameter in
+    :data:`netcap.fabric.FABRIC_FIELDS` needs a dated source in a
+    ``fabric_provenance`` block, or the load is refused with
+    :class:`netcap.fabric.FabricQualificationError`. Capacity is a property of
+    a coherent cluster, not of an accelerator count.
+    """
+    from .fabric import validate_fabric_provenance
+
     with open(path, "r", encoding="utf-8") as handle:
-        return scenario_from_dict(yaml.safe_load(handle))
+        try:
+            data = yaml.load(handle, Loader=_ScenarioLoader)
+        except (yaml.YAMLError, RecursionError, TypeError, AttributeError, LookupError, OverflowError) as exc:
+            # Malformed explicit scalar tags can raise native exceptions in PyYAML.
+            mark = getattr(exc, "problem_mark", None)
+            where = f" at line {mark.line + 1}" if mark else ""
+            raise ValueError(f"invalid scenario YAML{where}") from exc
+    provenance = validate_fabric_provenance(data)
+    for name in _SECTION_TYPES:
+        if name in data and not isinstance(data[name], Mapping):
+            raise ValueError(f"{name} must be a mapping")
+    return scenario_from_dict({**data, "fabric_provenance": provenance})
 
 
 def save_scenario(scenario: ScenarioConfig, path: str | Path) -> None:
@@ -349,4 +394,20 @@ def replace_nested(scenario: ScenarioConfig, **overrides: Any) -> ScenarioConfig
         current = getattr(scenario, section)
         new_kwargs[section] = dataclasses.replace(current, **attrs)
     new_kwargs.update(top)
+    # A sweep changes an input, so the old citation no longer supports it.
+    # Reattach new sources explicitly after applying the parameter changes.
+    from .fabric import FABRIC_FIELDS
+
+    prov = new_kwargs.get("fabric_provenance", scenario.fabric_provenance)
+    # Keep malformed inputs for fabric_qualification to explain. Coercing
+    # an arbitrary iterable here can raise or silently accept a list of pairs.
+    if isinstance(prov, Mapping):
+        retained = dict(prov)
+        for path in FABRIC_FIELDS:
+            section, attr = path.split(".")
+            if path in overrides or (
+                section in top and getattr(top[section], attr) != getattr(getattr(scenario, section), attr)
+            ):
+                retained.pop(path, None)
+        new_kwargs["fabric_provenance"] = retained
     return dataclasses.replace(scenario, **new_kwargs)

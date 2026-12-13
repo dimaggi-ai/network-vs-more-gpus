@@ -5,7 +5,7 @@
     "configs/scenarios/reference_405b_16k.yaml": {
       "source_type": "model-assumption",
       "location": "configs/scenarios/reference_405b_16k.yaml",
-      "version_date": "2026-09-10 closure working tree; SHA-256 bound below",
+      "version_date": "2026-12-07 (fabric_provenance block added, tracker #143; scenario values unchanged since the 2026-09-10 closure); SHA-256 bound below",
       "license_or_reuse": "Repository-authored analysis; third-party facts referenced, no new external raw data redistributed",
       "scope": "Local authoritative definition or claim. External provenance retained in SOURCES/REFERENCES and inline citations; scenario choices are not empirical measurements."
     },
@@ -199,7 +199,7 @@
   "artifacts": [
     {
       "path": "configs/scenarios/reference_405b_16k.yaml",
-      "sha256": "270cd37a0c19589424fa40a9639a94a70b01bd902b4243f4d34fdcfc33b188fc"
+      "sha256": "c3718326bd1ded01851842b7579a80d8ad3a8e436fdced1616f3a770c090bc7d"
     },
     {
       "path": "src/netcap/wan.py",
