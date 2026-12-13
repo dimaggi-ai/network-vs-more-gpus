@@ -322,9 +322,30 @@ def scenario_from_dict(data: Dict[str, Any]) -> ScenarioConfig:
     return ScenarioConfig(**kwargs)
 
 
+class _ScenarioLoader(yaml.SafeLoader):
+    """Keep PyYAML's safe constructors, but never silently replace a scenario field."""
+
+    def flatten_mapping(self, node: yaml.MappingNode) -> None:
+        # PyYAML removes << during expansion. Catch repeated merge directives first,
+        # then check the combined keys before any values can overwrite one another.
+        merges = [key for key, _ in node.value if key.tag == "tag:yaml.org,2002:merge"]
+        if len(merges) > 1:
+            raise ValueError(f"duplicate YAML key '<<' at line {merges[1].start_mark.line + 1}")
+        super().flatten_mapping(node)
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node)
+            if key in seen:
+                raise ValueError(
+                    f"duplicate YAML key {key_node.value[:80]!r} at line {key_node.start_mark.line + 1}"
+                )
+            seen.add(key)
+
+
 def load_scenario(path: str | Path) -> ScenarioConfig:
     """Load a scenario from a YAML file.
 
+    Keys must be unique at every level, including after YAML merges.
     The file must qualify its fabric: every parameter in
     :data:`netcap.fabric.FABRIC_FIELDS` needs a dated source in a
     ``fabric_provenance`` block, or the load is refused with
@@ -334,8 +355,17 @@ def load_scenario(path: str | Path) -> ScenarioConfig:
     from .fabric import validate_fabric_provenance
 
     with open(path, "r", encoding="utf-8") as handle:
-        data = yaml.safe_load(handle)
+        try:
+            data = yaml.load(handle, Loader=_ScenarioLoader)
+        except (yaml.YAMLError, RecursionError, TypeError, AttributeError, LookupError, OverflowError) as exc:
+            # Malformed explicit scalar tags can raise native exceptions in PyYAML.
+            mark = getattr(exc, "problem_mark", None)
+            where = f" at line {mark.line + 1}" if mark else ""
+            raise ValueError(f"invalid scenario YAML{where}") from exc
     provenance = validate_fabric_provenance(data)
+    for name in _SECTION_TYPES:
+        if name in data and not isinstance(data[name], Mapping):
+            raise ValueError(f"{name} must be a mapping")
     return scenario_from_dict({**data, "fabric_provenance": provenance})
 
 

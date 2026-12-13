@@ -39,6 +39,82 @@ def _write(tmp_path, data):
     return p
 
 
+@pytest.mark.parametrize("original,replacement,key", [
+    ("accelerator:", "accelerator: {}\naccelerator:", "accelerator"),
+    ("  nic_bw_gbps: 400", "  nic_bw_gbps: 400\n  nic_bw_gbps: 1600", "nic_bw_gbps"),
+    ("  pod_size: 3072", '  "pod_size": 3072\n  pod_size: 3072', "pod_size"),
+    ("  accelerator.nic_bw_gbps:", "  accelerator.nic_bw_gbps: {}\n  accelerator.nic_bw_gbps:",
+     "accelerator.nic_bw_gbps"),
+    ("    source:", "    source: stale\n    source:", "source"),
+    ("    as_of:", "    as_of: 2099-01-01\n    as_of:", "as_of"),
+    ("  nic_bw_gbps: 400", "  <<: {nic_bw_gbps: 400}\n  nic_bw_gbps: 1600", "nic_bw_gbps"),
+    ("  nic_bw_gbps: 400", "  <<: [{nic_bw_gbps: 1600}, {nic_bw_gbps: 400}]", "nic_bw_gbps"),
+    ("  nic_bw_gbps: 400", "  <<: {}\n  <<: {nic_bw_gbps: 400}", "<<"),
+])
+def test_duplicate_scenario_keys_refused_before_accounting_then_recover(
+    original, replacement, key, tmp_path, capsys
+):
+    baseline = ROOT / "configs/scenarios/reference_405b_16k.yaml"
+    text = baseline.read_text(encoding="utf-8")
+    path = tmp_path / "scenario.yaml"
+    assert original in text
+    path.write_text(text.replace(original, replacement, 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate YAML key") as error:
+        load_scenario(path)
+    assert repr(key) in str(error.value)
+    assert main([str(path)]) == 2
+    refusal = capsys.readouterr()
+    assert refusal.out == "" and refusal.err == f"netcap: {error.value}\n"
+
+    path.write_text(text, encoding="utf-8")
+    scenario = load_scenario(path)
+    assert scenario == load_scenario(baseline)
+    assert main([str(path)]) == 0
+    output = json.loads(capsys.readouterr().out)
+    block = output["fabric_qualification"]
+    assert block == fabric_qualification(scenario)
+    assert block["fabric"]["scale_out"]["bandwidth_gbps_per_accelerator"] == 400
+    assert "400 Gbps" in block["provenance"]["accelerator.nic_bw_gbps"]["source"]
+    assert output["useful_capacity_fraction"] == build_ledger(scenario).useful_capacity_fraction
+
+
+def test_unambiguous_merge_and_alias_preserve_the_scenario(tmp_path):
+    baseline = ROOT / "configs/scenarios/reference_405b_16k.yaml"
+    text = baseline.read_text(encoding="utf-8")
+    text = text.replace("  nic_bw_gbps: 400", "  <<: [{nic_bw_gbps: 400}, {accelerators_per_node: 8}]")
+    text = text.replace("  accelerators_per_node: 8", "")
+    text = text.replace("    as_of: 2024-07-31", "    as_of: &published 2024-07-31", 1)
+    text = text.replace("    as_of: 2024-07-31", "    as_of: *published")
+    path = tmp_path / "scenario.yaml"
+    path.write_text(text, encoding="utf-8")
+    assert load_scenario(path) == load_scenario(baseline)
+    # Scenario restrictions are local to this loader.
+    assert yaml.safe_load("a: 1\na: 2") == {"a": 2}
+
+
+@pytest.mark.parametrize("text", [
+    "model: [", "? [a, b]\n: value", "<<: 3", "name: !unknown value",
+    "name: !!timestamp bad", "name: !!int ''", "[" * 2000 + "]" * 2000,
+], ids=["syntax", "unhashable", "merge", "tag", "timestamp", "integer", "depth"])
+def test_malformed_scenario_yaml_refused_without_output(text, tmp_path, capsys):
+    path = tmp_path / "scenario.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid scenario YAML"):
+        load_scenario(path)
+    assert main([str(path)]) == 2
+    refusal = capsys.readouterr()
+    assert refusal.out == "" and refusal.err.startswith("netcap: invalid scenario YAML")
+
+
+def test_non_mapping_section_refused_before_conversion(tmp_path, capsys):
+    path = _write(tmp_path, dict(_raw(), model=None))
+    with pytest.raises(ValueError, match="model must be a mapping"):
+        load_scenario(path)
+    assert main([str(path)]) == 2
+    refusal = capsys.readouterr()
+    assert refusal.out == "" and "model must be a mapping" in refusal.err
+
+
 @pytest.mark.parametrize("path", SCENARIOS, ids=lambda p: p.stem)
 def test_every_shipped_scenario_is_fabric_qualified(path):
     s = load_scenario(path)
