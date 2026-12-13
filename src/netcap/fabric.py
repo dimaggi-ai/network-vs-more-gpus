@@ -75,6 +75,8 @@ def _check_value(path: str, value: Any) -> None:
         raise FabricQualificationError(f"{path} must be finite")
     if path in ("topology.scaleup_domain", "topology.pod_size") and not isinstance(value, int):
         raise FabricQualificationError(f"{path} must be a positive integer")
+    if path == "topology.net_efficiency" and value > 1:
+        raise FabricQualificationError(f"{path} must be a fraction of line rate at most 1")
     if path == "topology.oversubscription":
         if value < 1:
             raise FabricQualificationError(f"{path} must be >= 1 (1:N oversubscription), got {value!r}")
@@ -87,9 +89,15 @@ def validate_fabric_provenance(data: Mapping[str, Any]) -> Dict[str, Dict[str, s
 
     Returns the normalised provenance (``as_of`` as an ISO string).
     """
+    if not isinstance(data, Mapping):
+        raise FabricQualificationError("the scenario must be a mapping")
     provenance = _validated_provenance(data.get("fabric_provenance"))
     for path in FABRIC_FIELDS:
         _check_value(path, _section_value(data, path))
+    # The efficiency derate is optional and defaults in TopologySpec. It is
+    # shown in simulation output, but is not another sourced line rate.
+    if "net_efficiency" in data["topology"]:
+        _check_value("topology.net_efficiency", data["topology"]["net_efficiency"])
     return provenance
 
 
@@ -111,7 +119,9 @@ def _validated_provenance(prov: Any) -> Dict[str, Dict[str, str]]:
         out[path] = {"source": source.strip(), "as_of": _iso_date(entry.get("as_of"), f"fabric_provenance[{path!r}]")}
         if "basis" in entry:
             out[path]["basis"] = str(entry["basis"])
-    unknown = sorted(set(prov) - set(FABRIC_FIELDS), key=str)
+    if any(not isinstance(key, str) for key in prov):
+        raise FabricQualificationError("fabric_provenance has unknown keys: paths must be strings")
+    unknown = sorted(set(prov) - set(FABRIC_FIELDS))
     if unknown:
         raise FabricQualificationError(f"fabric_provenance has unknown keys: {unknown}")
     return out
@@ -128,7 +138,7 @@ def fabric_qualification(scenario: Any) -> Dict[str, Any]:
     for path in FABRIC_FIELDS:
         section, field = path.split(".")
         _check_value(path, getattr(getattr(scenario, section), field))
-    prov = getattr(scenario, "fabric_provenance", None) or {}
+    _check_value("topology.net_efficiency", top.net_efficiency)
     params = {
         "scale_up": {"domain_size": int(top.scaleup_domain), "bandwidth_gbps_per_accelerator_unidirectional": float(acc.scaleup_bw_gbps)},
         "scale_out": {"bandwidth_gbps_per_accelerator": float(acc.nic_bw_gbps), "full_bisection_pod_size": int(top.pod_size),
@@ -136,13 +146,12 @@ def fabric_qualification(scenario: Any) -> Dict[str, Any]:
         "sites": int(top.halls),
     }
     diagnostic = {}
-    if prov:
-        try:
-            prov = _validated_provenance(prov)
-        except FabricQualificationError as exc:
-            # Programmatically changed inputs keep the existing UNQUALIFIED path.
-            diagnostic = {"reason": str(exc)}
-            prov = {}
+    try:
+        prov = _validated_provenance(getattr(scenario, "fabric_provenance", None))
+    except FabricQualificationError as exc:
+        # Programmatically changed inputs keep the existing UNQUALIFIED path.
+        diagnostic = {"reason": str(exc)}
+        prov = {}
     if top.halls > 1 and not diagnostic:
         diagnostic = {"reason": "A multi-hall scenario requires per-site qualification."}
     return {

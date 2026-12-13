@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from netcap.config import load_scenario, replace_nested
+from netcap.config import load_scenario, replace_nested, scenario_from_dict
 from netcap.metrics import rescale_pool
 from netcap.fabric import FABRIC_FIELDS, FabricQualificationError, fabric_qualification, validate_fabric_provenance
 
@@ -156,6 +156,54 @@ def test_code_built_scenario_without_provenance_is_reported_unqualified():
     assert q["provenance"] == {}
 
 
+@pytest.mark.parametrize("bad", [None, {}, [], 0, 123, "bad", ["x"]])
+def test_invalid_programmatic_provenance_has_reason_and_can_recover(bad):
+    base = load_scenario(ROOT / "configs/scenarios/reference_405b_16k.yaml")
+    for change in ({}, {"accelerator.nic_bw_gbps": 1600}):
+        varied = replace_nested(base, fabric_provenance=bad, **change)
+        q = fabric_qualification(varied)
+        assert q["status"] == "UNQUALIFIED" and q["provenance"] == {}
+        assert "fabric_provenance" in q["reason"] and q["oldest_as_of"] is None
+        supplied = copy.deepcopy(base.fabric_provenance)
+        if change:
+            supplied["accelerator.nic_bw_gbps"] = {"source": "test scenario", "as_of": "2024-02-29"}
+        assert fabric_qualification(replace_nested(varied, fabric_provenance=supplied))["status"] == "QUALIFIED"
+    assert fabric_qualification(base)["status"] == "QUALIFIED"
+
+
+def test_provenance_pair_list_never_silently_becomes_a_mapping():
+    base = load_scenario(ROOT / "configs/scenarios/reference_405b_16k.yaml")
+    varied = replace_nested(base, fabric_provenance=list(base.fabric_provenance.items()))
+    assert fabric_qualification(varied)["status"] == "UNQUALIFIED"
+
+
+@pytest.mark.parametrize("raw", ["", "null", "[x]", "123", "bad"])
+def test_non_mapping_yaml_is_a_fabric_refusal(tmp_path, raw):
+    path = tmp_path / "scenario.yaml"
+    path.write_text(raw)
+    with pytest.raises(FabricQualificationError, match="mapping"):
+        load_scenario(path)
+    assert fabric_qualification(load_scenario(_write(tmp_path, _raw())))["status"] == "QUALIFIED"
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 10**400, -0.1, 0, 1.1, True, "0.9", None])
+def test_net_efficiency_is_a_finite_fraction_on_load_and_output(bad, tmp_path):
+    raw = _raw()
+    profile = load_scenario(_write(tmp_path, raw))
+    varied = replace_nested(profile, **{"topology.net_efficiency": bad})
+    with pytest.raises(FabricQualificationError, match="net_efficiency"):
+        fabric_qualification(varied)
+    raw["topology"]["net_efficiency"] = bad
+    with pytest.raises(FabricQualificationError, match="net_efficiency"):
+        fabric_qualification(scenario_from_dict(raw))
+    with pytest.raises(FabricQualificationError, match="net_efficiency"):
+        load_scenario(_write(tmp_path, raw))
+    raw["topology"]["net_efficiency"] = 1
+    assert fabric_qualification(load_scenario(_write(tmp_path, raw)))["status"] == "QUALIFIED"
+    del raw["topology"]["net_efficiency"]
+    assert fabric_qualification(load_scenario(_write(tmp_path, raw)))["status"] == "QUALIFIED"
+
+
 def test_multi_hall_scenario_is_not_reported_as_one_fabric():
     s = load_scenario(ROOT / "configs" / "scenarios" / "llama3_405b_16k.yaml")
     spanned = replace_nested(s, **{"topology.halls": 2, "topology.span_dimension": "dp",
@@ -209,9 +257,12 @@ def test_sweep_clears_only_overridden_citations_and_recovers(path):
     if path == "accelerator.nic_bw_gbps":
         changed = 1600
     before = copy.deepcopy(base.fabric_provenance)
+    fresh = copy.deepcopy(before)
+    fresh[path] = {"source": "alternate scenario", "as_of": "2024-02-29"}
     for varied in (replace_nested(base, **{path: changed}),
                    replace_nested(base, **{section: replace(original, **{field: changed})}),
-                   replace_nested(base, fabric_provenance=before, **{path: changed})):
+                   replace_nested(base, fabric_provenance=before, **{path: changed}),
+                   replace_nested(base, fabric_provenance=fresh, **{path: changed})):
         assert set(varied.fabric_provenance) == set(FABRIC_FIELDS) - {path}
         q = fabric_qualification(varied)
         assert q["status"] == "UNQUALIFIED" and path in q["reason"]

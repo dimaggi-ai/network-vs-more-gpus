@@ -15,7 +15,7 @@ import dataclasses
 import math
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Mapping, Optional
 
 import yaml
 
@@ -280,12 +280,13 @@ def _coerce(section_type: type, values: Dict[str, Any], strict_fields: tuple[str
     PyYAML follows YAML 1.1, which does not recognize ``4.05e11`` as a float
     because the exponent lacks a sign. Rather than requiring configs to be
     written defensively, legacy values are coerced against the dataclass annotations.
-    Span scalars and the active named degree explicitly bypass that legacy path.
+    Span scalars, the active named degree and network efficiency bypass that legacy path.
     """
     hints = {f.name: f.type for f in dataclasses.fields(section_type)}
     out: Dict[str, Any] = {}
     for key, value in values.items():
-        if key in strict_fields or (section_type is TopologySpec and key in ("halls", "alpha_span_us", "span_bw_gbps")):
+        if key in strict_fields or (section_type is TopologySpec and key in (
+                "halls", "alpha_span_us", "span_bw_gbps", "net_efficiency")):
             out[key] = value
             continue
         target = hints.get(key)
@@ -368,7 +369,9 @@ def replace_nested(scenario: ScenarioConfig, **overrides: Any) -> ScenarioConfig
     from .fabric import FABRIC_FIELDS
 
     prov = new_kwargs.get("fabric_provenance", scenario.fabric_provenance)
-    if prov:
+    # Keep malformed inputs for fabric_qualification to explain. Coercing
+    # an arbitrary iterable here can raise or silently accept a list of pairs.
+    if isinstance(prov, Mapping):
         retained = dict(prov)
         for path in FABRIC_FIELDS:
             section, attr = path.split(".")
