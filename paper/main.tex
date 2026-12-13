@@ -489,6 +489,46 @@ anything the scaling curve reaches, so no purchase matches the intervention.
 This case lies outside the scope guard and was therefore computed with both
 implementations, which agree to 0.03\%.
 
+\subsection{Does a pairwise winner remain the best intervention?}
+[S] We compared fourfold bandwidth with doubled reliability, then with every
+alternative in the same decision grid. A win requires strictly higher
+scheduler-equivalent gain. We kept only rows marked inside the validity
+envelope, counting each cell once. The fixed comparison set is the only
+change. All results are SIMULATED.
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{lcl}
+\toprule
+Scale and comparison (wins/cells) & Share of cells & Percent \\
+\midrule
+\input{regime/bars.tex}
+\end{tabular}
+\caption{[S] Strict wins for fourfold bandwidth. Bars start at zero and
+reach full width at 25 percent. Each pair uses the same eligible rows.}
+\end{figure}
+
+[S] At 16,384 accelerators, all 14 pairwise victories disappear when
+straggler control competes. At 65,536 accelerators, five of eight survive.
+The grid retains 96 of 144 rows. Its axes describe a model, not a sampled
+distribution of deployments. [S] In \href{https://arxiv.org/abs/2407.21783v3}{Dubey
+et al., revision 3, Table 5}, switch or cable faults account for 35 of
+419 unexpected interruptions. \href{https://www.usenix.org/conference/atc25/presentation/wu-tianyuan}{GREYHOUND,
+ATC 2025} reports transient delays in both compute and communications.
+[J] Neither event counts nor delays identify the effect of increasing
+bandwidth. The rankings cannot price interventions or predict the winning
+choice at another site. Unequal eligibility across scales precludes a
+causal interpretation of the difference.
+
+\paragraph{Reproduce this comparison in three commands.}
+[S] From the repository root with Python 3.10 or newer, use the pinned
+grid and input hash documented in \texttt{paper/regime/README.md}.
+\begin{verbatim}
+python3 paper/regime/run.py
+python3 paper/regime/run.py --check
+python3 -m unittest discover -s paper/regime
+\end{verbatim}
+
 \section{Strategic implications}
 
 The results support three statements an infrastructure planner can act on.
@@ -560,7 +600,7 @@ The complete implementation, configurations, raw results, and figure scripts are
 available at
 \url{https://github.com/dimaggi-ai/network-vs-more-gpus}. The full experiment program
 runs in about ten seconds on a laptop and requires no accelerator access.
-\texttt{make reproduce} regenerates every number and figure in this paper;
+\texttt{make reproduce} regenerates the base experiments and figures;
 \texttt{make smoke-test} runs a fast subset. Raw results are immutable and carry
 provenance sidecars recording the model version, git commit, seed, and
 configuration digest. Every threshold in Section~\ref{sec:validation} was fixed

@@ -1,0 +1,12 @@
+{
+  "evidence": "SIMULATED \u00b7 decision grid",
+  "unit": "Share of eligible cells (%)",
+  "source_sha256": "4d3cde281cd16f67acb55d23f7c1185e2a6e38bd969d56e61407e08261f11d5a",
+  "as_of": "2026-12-13",
+  "results": {
+    "16,384 pair  (14/60)": 23.333333333333332,
+    "16,384 full  (0/60)": 0.0,
+    "65,536 pair  (8/36)": 22.22222222222222,
+    "65,536 full  (5/36)": 13.88888888888889
+  }
+}
