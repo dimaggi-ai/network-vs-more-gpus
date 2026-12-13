@@ -1,15 +1,19 @@
 """Fabric qualification: refusal, recovery and the qualification block (tracker #143)."""
 
 import copy
+from importlib import import_module
 from dataclasses import replace
 import json
 import datetime as dt
 import math
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import yaml
 
+from netcap.accounting import build_ledger
+from netcap.cli import main
 from netcap.config import load_scenario, replace_nested, scenario_from_dict
 from netcap.metrics import rescale_pool
 from netcap.fabric import FABRIC_FIELDS, FabricQualificationError, fabric_qualification, validate_fabric_provenance
@@ -43,6 +47,67 @@ def test_every_shipped_scenario_is_fabric_qualified(path):
     assert q["status"] == "QUALIFIED"
     assert set(q["provenance"]) == set(FABRIC_FIELDS)
     assert q["oldest_as_of"] is not None
+
+
+@pytest.mark.parametrize("path", SCENARIOS, ids=lambda p: p.stem)
+@pytest.mark.parametrize("fidelity", ["analytical", "monte_carlo"])
+def test_cli_reports_the_same_fabric_and_accounting(path, fidelity, capsys):
+    scenario = load_scenario(path)
+    ledger = build_ledger(scenario, fidelity, 7, 2)
+    assert main([str(path), "--fidelity", fidelity, "--seed", "7", "--replicates", "2"]) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["fabric_qualification"] == fabric_qualification(scenario)
+    assert output["evidence_class"] == ("derived" if fidelity == "analytical" else "simulated")
+    assert output["useful_capacity_fraction"] == ledger.useful_capacity_fraction
+    assert output["productive_accelerator_seconds"] == ledger.productive
+    assert output["nominal_accelerator_seconds"] == ledger.total
+
+
+def test_cli_refuses_undated_input_then_reports_multi_hall_and_recovery(tmp_path, capsys):
+    data = _raw()
+    provenance = data.pop("fabric_provenance")
+    path = _write(tmp_path, data)
+    assert main([str(path)]) == 2
+    refused = capsys.readouterr()
+    assert refused.out == "" and "fabric_provenance" in refused.err
+    data["fabric_provenance"] = provenance
+    original = data["topology"].copy()
+    data["topology"].update(halls=2, span_dimension="dp", span_bw_gbps=3200.0, alpha_span_us=500.0)
+    for topology, status in ((data["topology"], "UNQUALIFIED"), (original, "QUALIFIED")):
+        data["topology"] = topology
+        path = _write(tmp_path, data)
+        assert main([str(path)]) == 0
+        block = json.loads(capsys.readouterr().out)["fabric_qualification"]
+        assert block == fabric_qualification(load_scenario(path))
+        assert block["status"] == status
+
+
+@pytest.mark.parametrize("runner", ["run_experiments", "run_span_experiments"])
+def test_sidecar_reports_exact_baseline_and_refuses_invalid_inputs_before_writing(
+    runner, tmp_path, monkeypatch
+):
+    experiment = import_module("experiments." + runner)
+    raw = tmp_path / "raw"
+    monkeypatch.setattr(experiment, "ROOT", tmp_path)
+    monkeypatch.setattr(experiment, "RAW", raw)
+    monkeypatch.setattr(experiment, "git_commit", lambda: "synthetic")
+    frame = pd.DataFrame([{"fixture": 1}])
+    base = load_scenario(SCENARIOS[0])
+    invalid = replace_nested(base, **{"topology.net_efficiency": 2})
+    with pytest.raises(FabricQualificationError, match="net_efficiency"):
+        experiment.write("example", frame, invalid, "synthetic metadata test")
+    assert not raw.exists()
+    sweep = replace_nested(base, **{"accelerator.nic_bw_gbps": 1600})
+    multi = replace_nested(base, **{"topology.halls": 2, "topology.span_dimension": "dp",
+                                   "topology.span_bw_gbps": 3200.0, "topology.alpha_span_us": 500.0})
+    for scenario in [sweep, multi, *(load_scenario(path) for path in SCENARIOS)]:
+        experiment.write("example", frame, scenario, "synthetic metadata test")
+        sidecar = json.loads((raw / "example.meta.json").read_text())
+        assert sidecar["fabric_qualification"] == fabric_qualification(scenario)
+        assert sidecar["baseline_scenario"] == scenario.name
+        assert sidecar["baseline_digest"] == experiment.scenario_digest(scenario)
+        assert sidecar["rows"] == len(frame)
+        assert (raw / "example.csv").read_text() == frame.to_csv(index=False)
 
 
 def test_missing_provenance_block_is_refused(tmp_path):

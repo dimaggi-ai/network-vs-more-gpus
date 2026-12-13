@@ -18,6 +18,12 @@
 - A multi-hall scenario reports `single_fabric: false` and `UNQUALIFIED` because it requires separate site checks.
 - `QUALIFIED` means the five model parameters are sourced for one simulated fabric. This schema makes no claim about physical placement, storage or workload fit.
 
+## Reading the JSON output
+
+The `netcap` CLI reports `fabric_qualification` alongside the accounting results for the supplied scenario. The block describes simulated fabric inputs, including when the accounting method is analytical. Check `fabric_qualification.status` before interpreting a capacity estimate.
+
+Both experiment runners include the same block in each new `*.meta.json` sidecar. It applies to `baseline_scenario` only. A sweep can change the links or span multiple halls, so the baseline status cannot establish the status of an individual row. Historical raw files remain unchanged. A missing block in an older sidecar provides no qualification evidence.
+
 ## Fabric-generation rerun (SIMULATED)
 
 `experiments/fabric_generations.py` loads [the H100 study baseline](../configs/scenarios/reference_405b_16k.yaml), [GB300 fabric](../configs/scenarios/reference_405b_16k_gb300_nvl72.yaml) and [Vera Rubin fabric](../configs/scenarios/reference_405b_16k_vera_rubin_nvl72.yaml) through the same scenario validator. It rejects changes to fixed baseline inputs. Only the scale-up domain and two line rates may differ between files. Each runs at 1:7 and 1:1 oversubscription with compute sensitivities of ×1.0 and ×2.5 H100 dense BF16 throughput.
