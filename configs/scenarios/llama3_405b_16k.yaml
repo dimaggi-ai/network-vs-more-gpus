@@ -76,3 +76,26 @@ notes: >
   Primary validation scenario. Published targets: BF16 MFU 38-43 percent
   (41 percent at full 16K scale) and effective training time above 90 percent,
   with 419 unexpected interruptions in 54 days.
+
+# Fabric qualification (fabric-qualification/v1; netcap.fabric). Capacity is a
+# property of a coherent cluster, not of an accelerator count: every fabric
+# parameter above carries a dated source. A scenario file without this block is
+# refused at load time. as_of is the source's publication date, or its
+# retrieval date where 'basis' says so.
+fabric_provenance:
+  accelerator.scaleup_bw_gbps:
+    source: "NVIDIA H100 Tensor Core GPU datasheet: NVLink 900 GB/s bidirectional per GPU (SXM); 450 GB/s = 3600 Gbit/s per direction"
+    as_of: 2026-12-07
+    basis: "retrieval date of https://www.nvidia.com/en-us/data-center/h100/ (page states no publication date)"
+  accelerator.nic_bw_gbps:
+    source: "SOURCES.md S3, Grattafiori et al. (Meta), The Llama 3 Herd of Models, arXiv:2407.21783: 400 Gbps RoCE per GPU"
+    as_of: 2024-07-31
+  topology.scaleup_domain:
+    source: "SOURCES.md S3, arXiv:2407.21783: 8 GPUs per server joined by NVLink"
+    as_of: 2024-07-31
+  topology.pod_size:
+    source: "SOURCES.md S3, arXiv:2407.21783: 3,072 GPUs per pod under full bisection bandwidth"
+    as_of: 2024-07-31
+  topology.oversubscription:
+    source: "SOURCES.md S3, arXiv:2407.21783: 1:7 oversubscription between pods (aggregation layer)"
+    as_of: 2024-07-31

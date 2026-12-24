@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import netcap  # noqa: E402
 from netcap import build_ledger, load_scenario  # noqa: E402
 from netcap.config import ScenarioConfig, replace_nested  # noqa: E402
+from netcap.fabric import fabric_qualification  # noqa: E402
 from netcap.regimes import (  # noqa: E402
     CUTS,
     REGIMES,
@@ -79,9 +80,8 @@ def scenario_digest(scenario: ScenarioConfig) -> str:
 
 
 def write(name: str, frame: pd.DataFrame, scenario: ScenarioConfig, notes: str) -> None:
-    RAW.mkdir(parents=True, exist_ok=True)
-    path = RAW / f"{name}.csv"
-    frame.to_csv(path, index=False)
+    """Record the baseline fabric only. Individual sweep rows can vary it."""
+    qualification = fabric_qualification(scenario)
     meta = {
         "experiment": name,
         "netcap_version": netcap.__version__,
@@ -89,10 +89,17 @@ def write(name: str, frame: pd.DataFrame, scenario: ScenarioConfig, notes: str) 
         "seed": SEED,
         "baseline_scenario": scenario.name,
         "baseline_digest": scenario_digest(scenario),
+        "fabric_qualification": qualification,
+        "fabric_qualification_applies_to": "baseline_scenario",
+        "row_qualification_status": "UNQUALIFIED",
         "rows": len(frame),
         "notes": notes,
     }
-    (RAW / f"{name}.meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    metadata = json.dumps(meta, indent=2, allow_nan=False)
+    RAW.mkdir(parents=True, exist_ok=True)
+    path = RAW / f"{name}.csv"
+    frame.to_csv(path, index=False)
+    (RAW / f"{name}.meta.json").write_text(metadata, encoding="utf-8")
     print(f"  wrote {path.relative_to(ROOT)}  ({len(frame)} rows)")
 
 

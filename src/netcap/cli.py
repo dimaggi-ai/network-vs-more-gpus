@@ -4,6 +4,7 @@ import json
 import sys
 from .config import load_scenario
 from .accounting import build_ledger
+from .fabric import fabric_qualification
 
 
 def main(argv=None):
@@ -16,9 +17,12 @@ def main(argv=None):
     try:
         if args.replicates <= 0:
             raise ValueError('replicates must be positive')
-        ledger = build_ledger(load_scenario(args.scenario), args.fidelity, args.seed, args.replicates)
+        scenario = load_scenario(args.scenario)
+        qualification = fabric_qualification(scenario)
+        ledger = build_ledger(scenario, args.fidelity, args.seed, args.replicates)
         print(json.dumps({'evidence_class': 'simulated' if args.fidelity == 'monte_carlo' else 'derived',
                           'scenario': ledger.scenario_name,
+                          'fabric_qualification': qualification,
                           'useful_capacity_fraction': ledger.useful_capacity_fraction,
                           'productive_accelerator_seconds': ledger.productive,
                           'nominal_accelerator_seconds': ledger.total,
