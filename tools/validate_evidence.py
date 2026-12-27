@@ -65,5 +65,5 @@ if __name__ == '__main__':
     parser.add_argument('--root', type=Path)
     args = parser.parse_args()
     errors = validate(json.loads(args.manifest.read_text()), args.root or args.manifest.parent)
-    print(json.dumps({'passed':not errors,'errors':errors},indent=2))
+    print(json.dumps({'passed':not errors,'errors':errors},indent=2, allow_nan=False))
     raise SystemExit(bool(errors))

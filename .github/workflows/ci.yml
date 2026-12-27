@@ -5,11 +5,16 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -25,3 +30,5 @@ jobs:
           python experiments/run_span_experiments.py
           python figures/palette_check.py
           python figures/make_span_figures.py
+      - name: Run static CI guardrails (DG001-DG011)
+        run: python3 -B -W error tools/ci_guardrails.py --root . --source-dirs src,tools && python3 -B -W error tests/test_ci_guardrails.py
