@@ -290,7 +290,7 @@ def _coerce(section_type: type, values: Dict[str, Any], strict_fields: tuple[str
             out[key] = float(value)
         elif isinstance(value, str) and target in ("int", int):
             out[key] = int(float(value))
-        elif target in ("float", float) and isinstance(value, int):
+        elif target in ("float", float) and isinstance(value, int) and not isinstance(value, bool):
             out[key] = float(value)
         else:
             out[key] = value
@@ -311,7 +311,7 @@ def scenario_from_dict(data: Dict[str, Any]) -> ScenarioConfig:
             else:
                 strict = (topology.span_dimension,) if key == "parallelism" and topology.spans else ()
                 kwargs[key] = section_type(**_coerce(section_type, value, strict))
-        elif key == "window_days" and isinstance(value, (int, str)):
+        elif key == "window_days" and not isinstance(value, bool) and isinstance(value, (int, str)):
             kwargs[key] = float(value)
         else:
             kwargs[key] = value

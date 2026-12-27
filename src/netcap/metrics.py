@@ -68,7 +68,11 @@ class Intervention:
             section, attr = key.split(".", 1)
             current = getattr(getattr(scenario, section), attr)
             scaled = current * factor
-            combined[key] = int(round(scaled)) if isinstance(current, int) else scaled
+            combined[key] = (
+                int(round(scaled))
+                if (isinstance(current, int) and not isinstance(current, bool))
+                else scaled
+            )
         return replace_nested(scenario, **combined)
 
 
